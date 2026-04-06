@@ -94,6 +94,29 @@ class HealthCheck(BaseModel):
     model_type: Optional[str]
 
 # ---------------------------
+# Feature Preprocessing
+
+FEATURE_MAPPING = {
+    "pregnancies": "Pregnancies",
+    "glucose": "Glucose",
+    "blood_pressure": "BloodPressure",
+    "skin_thickness": "SkinThickness",
+    "insulin": "Insulin",
+    "bmi": "BMI",
+    "diabetes_pedigree": "DiabetesPedigreeFunction",
+    "age": "Age"
+}
+
+def _preprocess_features(input_data: dict) -> dict:
+    """
+    Renames input keys to match model features and calculates additional engineered features.
+    """
+    renamed_data = {FEATURE_MAPPING[k]: v for k, v in input_data.items() if k in FEATURE_MAPPING}
+    renamed_data["AgeBMI"] = renamed_data["Age"] * renamed_data["BMI"]
+    renamed_data["Glucose2"] = renamed_data["Glucose"] ** 2
+    return renamed_data
+
+# ---------------------------
 # Funciones Auxiliares de Post-procesamiento
 
 def add_safety_warnings(text: str) -> str:
@@ -151,21 +174,7 @@ async def predict_diabetes(data: DiabetesFeatures):
     """
     try:
         input_data = data.model_dump()
-        mapping = {
-            "pregnancies": "Pregnancies",
-            "glucose": "Glucose",
-            "blood_pressure": "BloodPressure",
-            "skin_thickness": "SkinThickness",
-            "insulin": "Insulin",
-            "bmi": "BMI",
-            "diabetes_pedigree": "DiabetesPedigreeFunction",
-            "age": "Age"
-        }
-        renamed_data = {mapping[k]: v for k, v in input_data.items() if k in mapping}
-        
-        # Calcular features adicionales
-        renamed_data["AgeBMI"] = renamed_data["Age"] * renamed_data["BMI"]
-        renamed_data["Glucose2"] = renamed_data["Glucose"] ** 2
+        renamed_data = _preprocess_features(input_data)
 
         if expected_features is not None:
             df = pd.DataFrame([[renamed_data[col] for col in expected_features]], columns=expected_features)
@@ -203,22 +212,10 @@ async def predict_batch(batch: BatchDiabetesFeatures):
     Endpoint para procesar un batch de registros en una sola petición.
     """
     try:
-        mapping = {
-            "pregnancies": "Pregnancies",
-            "glucose": "Glucose",
-            "blood_pressure": "BloodPressure",
-            "skin_thickness": "SkinThickness",
-            "insulin": "Insulin",
-            "bmi": "BMI",
-            "diabetes_pedigree": "DiabetesPedigreeFunction",
-            "age": "Age"
-        }
         transformed = []
         for entry in batch.data:
             data_dict = entry.model_dump()
-            renamed = {mapping[k]: v for k, v in data_dict.items() if k in mapping}
-            renamed["AgeBMI"] = renamed["Age"] * renamed["BMI"]
-            renamed["Glucose2"] = renamed["Glucose"] ** 2
+            renamed = _preprocess_features(data_dict)
             transformed.append(renamed)
         
         if expected_features is not None:
