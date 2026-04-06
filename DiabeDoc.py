@@ -6,6 +6,7 @@ import ollama
 import logging
 from typing import Optional, List
 import os
+import asyncio
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -288,7 +289,8 @@ async def chat_with_doctor(data: ChatRequest):
         if data.context:
             messages.insert(1, {"role": "assistant", "content": data.context})
 
-        response = ollama.chat(
+        response = await asyncio.to_thread(
+            ollama.chat,
             model=LLM_MODEL,
             messages=messages,
             options={
